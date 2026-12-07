@@ -30,10 +30,54 @@ const NAV: { href: string; label: Bi }[] = [
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { t, lang, setLang, toggleLarge, toggleContrast, large, contrast } = usePrefs();
+  const { t, lang, setLang, toggleLarge, toggleContrast, large, contrast, ready, langChosen } = usePrefs();
   const path = usePathname();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
+
+  // Pointer-following tilt and glow on elements marked .tilt (skipped for reduced motion).
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const move = (e: PointerEvent) => {
+      const el = (e.target as HTMLElement | null)?.closest?.('.tilt') as HTMLElement | null;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width;
+      const y = (e.clientY - r.top) / r.height;
+      el.style.setProperty('--mx', `${x * 100}%`);
+      el.style.setProperty('--my', `${y * 100}%`);
+      el.style.setProperty('--rx', `${(0.5 - y) * 6}deg`);
+      el.style.setProperty('--ry', `${(x - 0.5) * 8}deg`);
+    };
+    const leave = (e: PointerEvent) => {
+      const el = e.target as HTMLElement;
+      if (el?.classList?.contains('tilt')) {
+        el.style.setProperty('--rx', '0deg');
+        el.style.setProperty('--ry', '0deg');
+      }
+    };
+    document.addEventListener('pointermove', move);
+    document.addEventListener('pointerout', leave);
+    return () => {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerout', leave);
+    };
+  }, []);
+
+  // Fade sections in as they scroll into view.
+  useEffect(() => {
+    const els = Array.from(document.querySelectorAll('.reveal:not(.in)'));
+    if (!('IntersectionObserver' in window)) {
+      els.forEach((el) => el.classList.add('in'));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((en) => en.isIntersecting && (en.target.classList.add('in'), io.unobserve(en.target))),
+      { rootMargin: '0px 0px -8% 0px' },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [path, lang]);
 
   useEffect(() => {
     if ('serviceWorker' in navigator && location.hostname !== 'localhost' && location.protocol === 'https:') {
@@ -43,6 +87,30 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <div className="orbs" aria-hidden>
+        <span className="orb o1" />
+        <span className="orb o2" />
+        <span className="orb o3" />
+      </div>
+      {ready && !langChosen && (
+        <div className="lang-modal" role="dialog" aria-modal="true" aria-labelledby="lang-title">
+          <div className="lang-card">
+            <div style={{ display: 'flex', justifyContent: 'center' }}><Mark size={56} /></div>
+            <h2 id="lang-title">اختر لغتك · Choose your language</h2>
+            <p className="muted">درع السعودية · Saudi Shield</p>
+            <div className="lang-choices">
+              <button className="lang-choice" lang="ar" dir="rtl" onClick={() => setLang('ar')} autoFocus>
+                <b>العربية</b>
+                <span className="muted">متابعة بالعربية</span>
+              </button>
+              <button className="lang-choice" lang="en" onClick={() => setLang('en')}>
+                <b>English</b>
+                <span className="muted">Continue in English</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <a href="#main" className="skip">{t({ en: 'Skip to content', ar: 'انتقل إلى المحتوى' })}</a>
       <div className="notice" role="note">
         <div className="wrap notice-in">
@@ -73,10 +141,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
           <div className="tools">
-            <button className="tool" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')} aria-label={lang === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}>
-              <Languages size={18} aria-hidden />
-              <span>{lang === 'ar' ? 'English' : 'العربية'}</span>
-            </button>
+            <div className="seg" role="group" aria-label="Language · اللغة">
+              <Languages size={16} aria-hidden style={{ margin: '0 6px', alignSelf: 'center', color: 'var(--ink-3)' }} />
+              <button onClick={() => setLang('ar')} aria-pressed={lang === 'ar'} lang="ar" aria-label="العربية"><span className="long">العربية</span><span className="short" aria-hidden>ع</span></button>
+              <button onClick={() => setLang('en')} aria-pressed={lang === 'en'} lang="en" aria-label="English"><span className="long">English</span><span className="short" aria-hidden>EN</span></button>
+            </div>
             <button className="tool icon" onClick={toggleLarge} aria-pressed={large} title={t({ en: 'Larger text', ar: 'نص أكبر' })}>
               <Type size={18} aria-hidden />
               <span className="sr">{t({ en: 'Larger text', ar: 'نص أكبر' })}</span>

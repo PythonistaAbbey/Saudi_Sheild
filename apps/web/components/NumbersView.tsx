@@ -14,14 +14,14 @@ export function NumbersView() {
         <p className="lead">{t({ en: 'Save these in your phone today. Calls to emergency numbers are free.', ar: 'احفظ هذه الأرقام في هاتفك اليوم. الاتصال بأرقام الطوارئ مجاني.' })}</p>
       </header>
       <div className="grid g2" style={{ marginTop: 32 }}>
-        {EMERGENCY_CONTACTS.map((c) => (
-          <a key={c.number} href={`tel:${c.number}`} className="card num-card tool-card" style={{ flexDirection: 'row' }}>
+        {EMERGENCY_CONTACTS.map((c, i) => (
+          <a key={c.number} href={`tel:${c.number}`} className="card num-card tool-card tilt" style={{ flexDirection: 'row' }}>
             <span className="num" dir="ltr">{c.number}</span>
             <span style={{ flex: 1 }}>
               <span style={{ display: 'block', fontWeight: 600, fontSize: '1.1em' }}>{c.name[lang]}</span>
               <span className="muted" style={{ fontSize: '0.9em' }}>{c.scope[lang]}</span>
             </span>
-            <span className="icon-tile" style={{ margin: 0 }}><Phone size={22} aria-hidden /></span>
+            <span className={`icon-tile tc-${[5, 1, 3, 4][i] ?? 1}`} style={{ margin: 0 }}><Phone size={22} aria-hidden /></span>
           </a>
         ))}
       </div>

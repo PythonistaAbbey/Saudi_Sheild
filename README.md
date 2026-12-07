@@ -1,5 +1,7 @@
 # Saudi Shield · independent prototype
 
+**🌐 Live website: [pythonistaabbey.github.io/Saudi_Sheild](https://pythonistaabbey.github.io/Saudi_Sheild/)** (Arabic and English)
+
 > **Independent prototype · Fictional exercise data · Not an official service.**
 > Not affiliated with, endorsed by, or operated by any Saudi government entity. All alerts, areas, people and statistics are synthetic and fictional. Official cell broadcast alerts and sirens remain authoritative.
 

@@ -24,6 +24,13 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
   const go = (p) => page.goto(BASE + p, { waitUntil: 'networkidle' });
   const shot = (n, full = false) => page.screenshot({ path: path.join(SHOTS, n + '.jpg'), type: 'jpeg', quality: 82, fullPage: full });
 
+  await step('First visit asks for a language, Arabic or English', async () => {
+    await go('/');
+    expect(await page.getByRole('dialog').isVisible(), 'language picker not shown');
+    await shot('00-language-picker');
+    await page.getByRole('dialog').getByRole('button', { name: /English/ }).click();
+    expect((await page.getByRole('dialog').count()) === 0, 'picker did not close');
+  });
   await step('Home shows the independence notice and emergency numbers', async () => {
     await go('/?lang=en');
     expect(await page.getByText('Independent · Not official').isVisible(), 'notice missing');
@@ -31,11 +38,17 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
     await shot('01-home', true);
   });
   await step('Language switch sets Arabic and right-to-left', async () => {
-    await page.getByRole('button', { name: 'التبديل إلى العربية' }).click();
+    await page.getByRole('group', { name: /Language/ }).getByRole('button', { name: 'العربية' }).click();
     expect((await page.getAttribute('html', 'dir')) === 'rtl', 'not rtl');
     expect(await page.getByText('مستقل · غير رسمي').isVisible(), 'arabic notice missing');
     await shot('02-home-ar');
-    await page.getByRole('button', { name: 'Switch to English' }).click();
+    await page.getByRole('group', { name: /Language/ }).getByRole('button', { name: 'English' }).click();
+  });
+  await step('Tapping a signal colour changes the phone preview', async () => {
+    await page.getByRole('button', { name: /^Yellow/ }).click();
+    expect(await page.locator('.sig-preview .phone .alert-card.yellow').count() === 1, 'yellow preview missing');
+    await page.getByRole('button', { name: /^White/ }).click();
+    expect(await page.locator('.sig-preview .phone .alert-card.white').count() === 1, 'white preview missing');
   });
   await step('Hazard guide switches to flash flood', async () => {
     await go('/prepare/');
@@ -53,6 +66,12 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
     expect((await page.inputValue('#f-household')) === 'Fictional family', 'plan not persisted');
     expect((await page.getByText('2 / 14 packed').count()) === 1, 'bag not persisted');
     await shot('04-plan', true);
+  });
+  await step('Home readiness score reflects the saved plan', async () => {
+    await go('/');
+    await page.waitForTimeout(300);
+    const pct = await page.locator('.ring span').innerText();
+    expect(pct !== '0%', 'readiness did not update: ' + pct);
   });
   await step('Fake-alert check flags a forwarded scam', async () => {
     await go('/check/');
@@ -94,7 +113,7 @@ const expect = (cond, msg) => { if (!cond) throw new Error(msg); };
   });
   await step('Mobile layout with menu', async () => {
     const m = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await m.goto(BASE + '/', { waitUntil: 'networkidle' });
+    await m.goto(BASE + '/?lang=en', { waitUntil: 'networkidle' });
     await m.getByRole('button', { name: 'Menu' }).click();
     expect(await m.getByRole('link', { name: 'Is it real?' }).isVisible(), 'menu not open');
     await m.screenshot({ path: path.join(SHOTS, '08-mobile-menu.jpg'), type: 'jpeg', quality: 82 });

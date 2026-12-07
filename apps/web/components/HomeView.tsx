@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo } from 'react';
-import { LEVELS, renderAll, scenarioById } from '@saudi-shield/core';
+import { useEffect, useMemo, useState } from 'react';
+import { LEVELS, renderAll, scenarioById, type AlertLevel } from '@saudi-shield/core';
 import {
-  ArrowRight, BookOpenCheck, Backpack, CloudOff, EyeOff, Languages, ListChecks, Phone, PlayCircle, SearchCheck, ShieldOff, Users, BellOff, BotOff,
+  ArrowRight, Check, Sparkles, BookOpenCheck, Backpack, CloudOff, EyeOff, Languages, ListChecks, Phone, PlayCircle, SearchCheck, ShieldOff, Users, BellOff, BotOff,
 } from 'lucide-react';
 import { usePrefs, type Bi } from '@/lib/prefs';
-import { AlertPhone } from './AlertPhone';
+import { AlertPhone, type PhoneAlert } from './AlertPhone';
+import { BAG } from './PlanView';
 
 const SIGNAL_TODO: Record<'yellow' | 'red' | 'white', Bi> = {
   yellow: { en: 'Get ready. Move towards a safe indoor place, keep your phone charged and follow official updates.', ar: 'استعد. اتجه إلى مكان آمن داخل مبنى، وأبقِ هاتفك مشحونًا، وتابع التحديثات الرسمية.' },
@@ -33,12 +34,39 @@ const NEVER: { icon: React.ElementType; text: Bi }[] = [
 
 export function HomeView() {
   const { t, lang } = usePrefs();
-  const heroAlerts = useMemo(() => {
+  const samples = useMemo(() => {
     const sc = scenarioById('aerial-drill-riyadh')!;
     const now = new Date('2026-11-12T09:41:00Z');
-    const msg = sc.steps.find((s) => s.id === 'red')!.build(now, 'HOME');
-    const texts = renderAll(msg);
-    return [{ level: msg.level, hazard: msg.hazard, areas: msg.areas.slice(0, 2), texts, issuedAt: msg.sent, verified: true }];
+    const out = {} as Record<AlertLevel, PhoneAlert>;
+    for (const lv of ['yellow', 'red', 'white'] as const) {
+      const msg = sc.steps.find((s) => s.id === lv)!.build(now, 'HOME');
+      out[lv] = { level: msg.level, hazard: msg.hazard, areas: msg.areas.slice(0, 2), texts: renderAll(msg), issuedAt: msg.sent, verified: true };
+    }
+    return out;
+  }, []);
+  const [sig, setSig] = useState<AlertLevel>('red');
+
+  // Readiness score, read from what this visitor saved on the Family plan page.
+  const [ready, setReady] = useState<{ items: { label: Bi; ok: boolean }[]; pct: number } | null>(null);
+  useEffect(() => {
+    let plan: Record<string, string> = {};
+    let bag: Record<string, boolean> = {};
+    try {
+      plan = JSON.parse(localStorage.getItem('ss-web-plan') || '{}');
+      bag = JSON.parse(localStorage.getItem('ss-web-bag') || '{}');
+    } catch {
+      /* ignore */
+    }
+    const packed = BAG.filter((b) => bag[b.id]).length;
+    const items = [
+      { label: { en: 'Safe room chosen', ar: 'تم اختيار الغرفة الآمنة' }, ok: !!plan.safeHome },
+      { label: { en: 'Meeting point agreed', ar: 'تم الاتفاق على نقطة الالتقاء' }, ok: !!plan.meetNear },
+      { label: { en: 'Contact outside the area', ar: 'جهة اتصال خارج المنطقة' }, ok: !!(plan.contactName || plan.contactPhone) },
+      { label: { en: 'Check-in plan', ar: 'خطة الاطمئنان' }, ok: !!plan.checkIn },
+      { label: { en: `Go-bag packed (${packed}/${BAG.length})`, ar: `حقيبة الطوارئ (${packed}/${BAG.length})` }, ok: packed >= BAG.length / 2 },
+    ];
+    const pct = Math.round(((items.slice(0, 4).filter((i) => i.ok).length + packed / BAG.length) / 5) * 100);
+    setReady({ items, pct });
   }, []);
 
   return (
@@ -46,8 +74,11 @@ export function HomeView() {
       <section className="hero">
         <div className="wrap hero-in">
           <div>
-            <p className="eyebrow">{t({ en: 'Free · Independent · Arabic and English', ar: 'مجاني · مستقل · بالعربية والإنجليزية' })}</p>
-            <h1 className="h1">{t({ en: 'Be ready before the alert. Stay calm after it.', ar: 'كن مستعدًا قبل التنبيه، وهادئًا بعده.' })}</h1>
+            <p className="hero-chip" style={{ marginBottom: 18 }}><Sparkles size={15} aria-hidden /> {t({ en: 'Free · Independent · Arabic and English', ar: 'مجاني · مستقل · بالعربية والإنجليزية' })}</p>
+            <h1 className="h1">
+              {t({ en: 'Be ready before the alert.', ar: 'كن مستعدًا قبل التنبيه،' })}{' '}
+              <span className="grad">{t({ en: 'Stay calm after it.', ar: 'وهادئًا بعده.' })}</span>
+            </h1>
             <p className="lead">
               {t({
                 en: 'Simple, trustworthy preparedness tools for everyone in Saudi Arabia: residents, visitors and pilgrims. Learn the signals, make a family plan, spot fake alerts and practise with a fictional drill.',
@@ -58,7 +89,7 @@ export function HomeView() {
               <Link href="/plan/" className="btn btn-light">
                 {t({ en: 'Make your family plan', ar: 'أعدّ خطة أسرتك' })} <ArrowRight size={18} className="flip" aria-hidden />
               </Link>
-              <Link href="/drill/" className="btn btn-ghost" style={{ background: 'transparent', color: '#fff', borderColor: 'rgba(255,255,255,0.35)' }}>
+              <Link href="/drill/" className="btn btn-glass">
                 <PlayCircle size={18} aria-hidden /> {t({ en: 'Try a fictional drill', ar: 'جرّب تمرينًا افتراضيًا' })}
               </Link>
             </div>
@@ -69,12 +100,12 @@ export function HomeView() {
             </div>
           </div>
           <div className="hero-art">
-            <AlertPhone alerts={heroAlerts} />
+            <AlertPhone alerts={[samples.red]} />
           </div>
         </div>
       </section>
 
-      <section className="section">
+      <section className="section reveal">
         <div className="wrap">
           <p className="eyebrow">{t({ en: 'Know the signals', ar: 'اعرف الإشارات' })}</p>
           <h2 className="h2">{t({ en: 'Three colours, three actions', ar: 'ثلاثة ألوان، ثلاثة تصرّفات' })}</h2>
@@ -84,25 +115,31 @@ export function HomeView() {
               ar: 'يستخدم الدفاع المدني الأصفر والأحمر والأبيض لوصف حالة الخطر. تصل التنبيهات الرسمية إلى الهواتف عبر البث الخلوي، مع صفارات الإنذار في بعض المناطق.',
             })}
           </p>
-          <div className="grid g3" style={{ marginTop: 28 }}>
-            {(['yellow', 'red', 'white'] as const).map((lv) => (
-              <div key={lv} className={`signal ${lv}`}>
-                <p className="signal-k"><span className={`dot ${lv}`} aria-hidden /> {LEVELS[lv].label[lang]}</p>
-                <p style={{ fontWeight: 600, marginBottom: 8 }}>{LEVELS[lv].meaning[lang]}</p>
-                <p className="muted">{t(SIGNAL_TODO[lv])}</p>
-              </div>
-            ))}
+          <div className="sig-preview">
+            <div style={{ display: 'grid', gap: 14 }} role="group" aria-label={t({ en: 'Tap a signal to preview it', ar: 'اضغط على إشارة لمعاينتها' })}>
+              <p className="muted" style={{ fontSize: '0.9em' }}>{t({ en: 'Tap a colour to see a fictional example on the phone.', ar: 'اضغط على لون لترى مثالًا افتراضيًا على الهاتف.' })}</p>
+              {(['yellow', 'red', 'white'] as const).map((lv) => (
+                <button key={lv} className={`signal ${lv}`} aria-pressed={sig === lv} onClick={() => setSig(lv)}>
+                  <span className="signal-k"><span className={`dot ${lv}`} aria-hidden /> {LEVELS[lv].label[lang]}</span>
+                  <span style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>{LEVELS[lv].meaning[lang]}</span>
+                  <span className="muted" style={{ display: 'block' }}>{t(SIGNAL_TODO[lv])}</span>
+                </button>
+              ))}
+            </div>
+            <div aria-live="polite">
+              <AlertPhone alerts={[samples[sig]]} />
+            </div>
           </div>
         </div>
       </section>
 
-      <section className="section">
+      <section className="section reveal">
         <div className="wrap">
           <p className="eyebrow">{t({ en: 'Tools', ar: 'الأدوات' })}</p>
           <h2 className="h2">{t({ en: 'Everything you need, in one calm place', ar: 'كل ما تحتاجه في مكان واحد هادئ' })}</h2>
           <div className="grid g3" style={{ marginTop: 28 }}>
-            {TOOLS.map((tool) => (
-              <Link key={tool.href} href={tool.href} className="card tool-card">
+            {TOOLS.map((tool, i) => (
+              <Link key={tool.href} href={tool.href} className={`card tool-card tilt tc-${i + 1}`}>
                 <span className="icon-tile"><tool.icon size={24} aria-hidden /></span>
                 <h3>{t(tool.title)}</h3>
                 <p>{t(tool.body)}</p>
@@ -113,7 +150,30 @@ export function HomeView() {
         </div>
       </section>
 
-      <section className="section">
+      <section className="section reveal">
+        <div className="wrap">
+          <div className="card ready" style={{ padding: 36 }}>
+            <div className="ring" style={{ ['--p' as string]: ready?.pct ?? 0 } as React.CSSProperties} role="img" aria-label={t({ en: `Readiness ${ready?.pct ?? 0} percent`, ar: `الجاهزية ${ready?.pct ?? 0} بالمئة` })}>
+              <span>{ready?.pct ?? 0}%</span>
+            </div>
+            <div>
+              <p className="eyebrow">{t({ en: 'Your readiness', ar: 'جاهزيتك' })}</p>
+              <h2 className="h2">{ready && ready.pct >= 80 ? t({ en: 'You are well prepared', ar: 'أنت مستعد جيدًا' }) : t({ en: 'How ready is your household?', ar: 'ما مدى جاهزية أسرتك؟' })}</h2>
+              <div className="ready-list">
+                {ready?.items.map((it, i) => (
+                  <div key={i} className={`ready-item ${it.ok ? 'ok' : ''}`}>
+                    <span className="tick">{it.ok && <Check size={14} aria-hidden />}</span>
+                    <span>{t(it.label)}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="muted" style={{ fontSize: '0.82em', marginTop: 10 }}>{t({ en: 'Calculated on this device from your family plan. Nothing is sent anywhere.', ar: 'تُحسب على هذا الجهاز من خطة أسرتك. لا يُرسل أي شيء.' })}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="section reveal">
         <div className="wrap">
           <div className="card" style={{ padding: 36 }}>
             <p className="eyebrow">{t({ en: 'Ten minutes today', ar: 'عشر دقائق اليوم' })}</p>
@@ -140,10 +200,10 @@ export function HomeView() {
         </div>
       </section>
 
-      <section className="section">
+      <section className="section reveal">
         <div className="wrap">
-          <div style={{ background: 'var(--green-900)', color: '#fff', borderRadius: 'var(--radius)', padding: '40px 36px' }}>
-            <p className="eyebrow" style={{ color: '#8fc9ae' }}>{t({ en: 'Built with firm limits', ar: 'مبني بحدود صارمة' })}</p>
+          <div className="dark-band">
+            <p className="eyebrow" style={{ background: 'none', color: '#a7f3d0' }}>{t({ en: 'Built with firm limits', ar: 'مبني بحدود صارمة' })}</p>
             <h2 className="h2">{t({ en: 'What this site will never do', ar: 'ما لن يفعله هذا الموقع أبدًا' })}</h2>
             <div className="grid g4" style={{ marginTop: 24 }}>
               {NEVER.map((n, i) => (
