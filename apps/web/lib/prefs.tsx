@@ -17,6 +17,8 @@ interface PrefsCtx extends Prefs {
   toggleContrast: () => void;
   t: (b: Bi) => string;
   ready: boolean;
+  /** False until the visitor has picked a language (or arrived with ?lang=). */
+  langChosen: boolean;
 }
 
 const Ctx = createContext<PrefsCtx | null>(null);
@@ -33,6 +35,7 @@ function readStored(): Partial<Prefs> {
 export function PrefsProvider({ children }: { children: React.ReactNode }) {
   const [prefs, setPrefs] = useState<Prefs>({ lang: 'en', large: false, contrast: false });
   const [ready, setReady] = useState(false);
+  const [langChosen, setLangChosen] = useState(true);
 
   useEffect(() => {
     const stored = readStored();
@@ -40,6 +43,7 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     const browserAr = typeof navigator !== 'undefined' && navigator.language?.startsWith('ar');
     const lang: Lang = q === 'ar' || q === 'en' ? q : stored.lang ?? (browserAr ? 'ar' : 'en');
     setPrefs({ lang, large: !!stored.large, contrast: !!stored.contrast });
+    setLangChosen(q === 'ar' || q === 'en' || !!stored.lang);
     setReady(true);
   }, []);
 
@@ -64,8 +68,12 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
       value={{
         ...prefs,
         ready,
+        langChosen,
         t,
-        setLang: (lang) => setPrefs((p) => ({ ...p, lang })),
+        setLang: (lang) => {
+          setLangChosen(true);
+          setPrefs((p) => ({ ...p, lang }));
+        },
         toggleLarge: () => setPrefs((p) => ({ ...p, large: !p.large })),
         toggleContrast: () => setPrefs((p) => ({ ...p, contrast: !p.contrast })),
       }}

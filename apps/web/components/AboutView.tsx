@@ -27,7 +27,7 @@ export function AboutView() {
       </header>
       <div className="grid g2" style={{ marginTop: 32 }}>
         {PRINCIPLES.map((p, i) => (
-          <div key={i} className="card">
+          <div key={i} className={`card tilt tc-${(i % 6) + 1}`}>
             <span className="icon-tile"><p.icon size={24} aria-hidden /></span>
             <h3>{t(p.title)}</h3>
             <p>{t(p.body)}</p>

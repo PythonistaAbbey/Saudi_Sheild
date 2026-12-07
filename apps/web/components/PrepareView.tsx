@@ -73,7 +73,7 @@ export function PrepareView() {
 
         <div className="grid g3" style={{ marginTop: 20 }}>
           {phases.map((p) => (
-            <div key={p.key} className="card phase">
+            <div key={p.key} className="card phase tilt">
               <h3><p.icon size={20} aria-hidden style={{ color: 'var(--green-700)' }} /> {t(p.title)}</h3>
               <ul>
                 {p.items.map((it, i) => (
